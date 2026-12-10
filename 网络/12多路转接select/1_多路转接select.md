@@ -21,7 +21,7 @@ int select(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds, struc
 
 ## 1. 参数介绍
 
-### 1.1 nfds
+### 1.1 int nfds
 
 第一个参数 `nfds`，代表的是被监听的文件描述符（fd）的总数。更准确地说，它的值是**当前所有被监听 fd 中的最大 fd 值 + 1**。
 
@@ -55,3 +55,45 @@ select 的返回值直接决定了你的程序走向：
 1. **大于 0**：是几，就表示有几个 fd 就绪了。
 2. **等于 0**：超时了。潜台词就是，在 timeout 时间内，没有 fd 就绪。只有 timeout 不为 NULL 且发生超时的时候，才会出现等于 0 的情况。
 3. **小于 0**：select 报错。比如你传递一个非法的文件描述符，或者你都没有 `open` 这个 fd 就直接传递了。
+
+### 1.4 fd_set *相关参数
+
+**`fd_set`：**
+
+`fd_set`是内核提供给用户的数据结构，一次可以向`fd_set`里面添加多个`fd`。
+
+文件描述符是 int 类型，那么什么样的结构可以将文件描述符保存起来呢？
+
+**我们很容易想到，位图。因此，`fd_set`是一个位图结构。**
+
+***
+
+**`readfds`是一个输入输出型参数，是一个位图。**比特位的位置表示 fd 编号，比特位是否为 1 ，表示是否关心该位置 fd 。
+
+- **输入时：**用户告诉内核，你要帮我关心哪些 fd 上的读事件，1 表示对应 fd 要关心。
+- **输出时：**内核告诉用户，你让我关心的 fd 中，哪些 fd 上面的读事件已经就绪了，1 表示对应 fd 已就绪。
+
+**细节：**
+
+1. 位图是输入输出的，所以将来**这个位图一定是会被频繁变更的。**
+2. **位图有多少个比特位，就决定了`select`最多能关心多少个 fd** 。因为`fd_set`是一个系统提供的结构体，所以`fd_set`大小是固定的，这就注定了**`select`能同时等待的多个 fd 有上限。**
+3. 对于`readfds`：如果把 fd 添加到`readfds`集合中，**表示对于该 fd ，只关心读事件。**
+
+**那么同理可得，`writefds`只关心写事件，`exceptfds`只关心异常事件。**
+
+***
+
+**为了向`fd_set`中改动 fd ，OS提供了一批接口：**
+
+- `void FD_CLR(int fd, fd_set *set);`：移除指定 fd 。
+- `int  FD_ISSET(int fd, fd_set *set);`：判断指定 fd 是否在集合内。
+- `void FD_SET(int fd, fd_set *set);`：向集合中添加 fd 。
+- `void FD_ZERO(fd_set *set);`：将指定集合清空。
+
+# 三、select echo server
+
+注意事项：
+
+服务器刚启动时，默认只有一个 fd ，`accept`本质 就是阻塞IO。`accept`关心的是`listensockfd`的读事件，将`listensockfd`添加到`select`函数中，让`select`帮我关心读事件就绪！
+
+**结论：新连接到来 = = 读事件就绪。**
