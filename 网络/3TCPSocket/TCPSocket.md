@@ -10,9 +10,19 @@ int socket(int domain, int type, int protocol);
 
 对于TCP协议，传入的协议家族应该是 **SOCK_STREAM**，表示面向连接的、可靠的字节流传输协议。
 
+**`socket`返回的是用于`listen`的 fd ，不同于`accept`。**
+
 ## 2. bind
 
 与UDP完全相同。
+
+`bind()` 的本质是：
+
+**向操作系统内核申请，将指定的本地 IP 地址和端口号关联到当前 Socket 上。**
+
+最值得记住的是：**bind 决定 Socket 使用哪个本地网络地址，而不是决定允许哪个远程客户端访问。**
+
+**对于绑定了特定 IP 的服务端 Socket，客户端访问的目标 IP 必须与绑定的 IP 匹配**
 
 ## 3. listen
 
@@ -73,6 +83,16 @@ int accept(int sockfd, struct sockaddr *addr, socklen_t *addrlen);
 ## 5. 发送/接收数据
 
 **UDP** 是面向数据报的，具有特定的收发接口（如 **recvfrom/sendto**）；而 **TCP** 是面向字节流的，因此可以直接使用标准的 Linux 文件 I/O 系统调用 **read()** 与 **write()** 进行数据通信。
+
+## 6. 总结
+
+| 操作        | 本质                                     |
+| ----------- | ---------------------------------------- |
+| `socket()`  | 创建 Socket，获得文件描述符              |
+| `bind()`    | 将本地 IP 和端口关联到 Socket            |
+| `listen()`  | 将 TCP Socket 设置为被动监听状态         |
+| `accept()`  | 获取一个已经建立的客户端连接             |
+| `connect()` | 主动发起 TCP 连接，发起并完成TCP三次握手 |
 
 # 二、基于C++的TCP C/S通信整体架构图
 
