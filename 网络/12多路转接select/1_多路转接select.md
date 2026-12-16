@@ -90,10 +90,30 @@ select 的返回值直接决定了你的程序走向：
 - `void FD_SET(int fd, fd_set *set);`：向集合中添加 fd 。
 - `void FD_ZERO(fd_set *set);`：将指定集合清空。
 
-# 三、select echo server
+# 三、select server
 
 注意事项：
 
 服务器刚启动时，默认只有一个 fd ，`accept`本质 就是阻塞IO。`accept`关心的是`listensockfd`的读事件，将`listensockfd`添加到`select`函数中，让`select`帮我关心读事件就绪！
 
 **结论：新连接到来 = = 读事件就绪。**
+
+# 四、select优缺点
+
+## 1. select的特点
+
+- 可监控的文件描述符个数取决于sizeof(fd_set)的值。我这边服务器上sizeof(fd_set)=512，每bit表示一个文件描述符，则我服务器上支持的最大文件描述符是512*8=4096。
+- 将fd加入select监控集的同时，还要再使用一个数据结构array保存放到select监控集中的fd，
+    - 一是用于再select返回后，array作为源数据和fd_set进行FD_ISSET判断。
+    - 二是select返回后会把以前加入的但并无事件发生的fd清空，则每次开始select前都要重新从array取得fd逐一加入（FD_ZERO最先），扫描array的同时取得fd最大值maxfd，用于select的第一个参数。
+
+备注：
+
+- `fd_set`的大小可以调整，可能涉及到重新编译内核。感兴趣的同学可以自己去收集相关资料。
+
+### 2. select缺点
+
+- **每次调用select，都需要手动设置fd集合，从接口使用角度来说也非常不便。**
+- 每次调用select，都需要把fd集合从用户态拷贝到内核态，这个开销在fd很多时会很大
+- **同时每次调用select都需要在内核遍历传递进来的所有fd，这个开销在fd很多时也很大。**
+- **select支持的文件描述符数量太小。**
