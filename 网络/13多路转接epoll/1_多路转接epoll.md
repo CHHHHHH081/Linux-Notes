@@ -65,6 +65,8 @@ struct epoll_event {
 - `EPOLLIN`：表示对应的文件描述符可以读（包括对端 SOCKET 正常关闭）。
 - `EPOLLOUT`：表示对应的文件描述符可以写。
 
+`data`用于维护用户自己的数据，常见的是`fd`。
+
 ## 4. epoll_wait
 
 ```c
@@ -174,3 +176,19 @@ struct pollfd {
 4. 通过 `poll_table` 将 epoll 的等待队列回调注册到目标文件的等待队列中。
 
 这里最关键的是第 3、4 步。
+
+![image-20261221135247621](./assets/image-20261221135247621.png)
+
+## 5. 总结
+
+1. 调用`epoll_create`时会创建`struct eventpoll`（`epoll`结构体），其中包含两个字段：`rb_root`和`rd_list`。
+2. `rb_root`是红黑树，节点是`epitem`，**每次添加事件调用`epoll_ctl`都会创建这个结构体`epitem`**（红黑树增删改方便高效）；`rd_list`是一个链表，用来存放就绪事件的`epitem`，是**就绪队列**。
+3. 所有添加到`epoll`的事件都会和设备驱动建立回调关系，回调关系链在`struct sock`的等待队列中，就绪时就会调用回调函数添加到`rd_list`。
+4. 当用户调用`epoll_wait`时，会将`rd_list`中的就绪事件拷贝到前面的输出型参数中。
+
+***
+
+个人理解：
+
+调用`epoll_create`会创建`struct eventpoll`，并用`rb_root`创建红黑树，调用`epoll_ctl`会创建`struct epitem`结构体，并将对应`fd`回调函数注册到`struct sock`的等待队列中，一旦有事件就绪就会去遍历等待队列，调用回调函数进入就绪队列。
+
