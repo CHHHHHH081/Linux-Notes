@@ -51,6 +51,8 @@ int epoll_ctl(int epfd, int op, int fd, struct epoll_event *event);
 - `fd`：你要监听的目标文件描述符。
 - `event`：告诉内核你要监听什么事件。
 
+成功返回0，失败返回-1并设置`errorno`。
+
 ## 3. struct epoll_event结构体
 
 ```c
